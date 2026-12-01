@@ -8,16 +8,17 @@ on:
 jobs:
   lint:
     name: SwiftLint
-    runs-on: macos-12
+    runs-on: ubuntu-24.04
     steps:
-      - 
-        name: Checkout
-        uses: actions/checkout@v3
-      - 
-        name: Setup Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-      -
-        name: Lint source code
-        run: bundle exec rake lint:code
+      - uses: actions/checkout@v4
+      - name: Lint source code
+        run: |
+          version=$(awk '/^swiftlint_version:/ {print $2}' .swiftlint.yml)
+          export SWIFTLINT_VERSION="$version"
+          mkdir -p .build/swiftlint
+          cat > .build/swiftlint/swiftlint <<'SH'
+          #!/usr/bin/env bash
+          exec docker run --rm -i -v "$PWD:$PWD:ro" -w "$PWD" --entrypoint swiftlint "ghcr.io/realm/swiftlint:$SWIFTLINT_VERSION" "$@"
+          SH
+          chmod +x .build/swiftlint/swiftlint
+          rakelib/lint.sh sources
