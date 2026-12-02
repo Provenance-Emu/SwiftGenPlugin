@@ -43,6 +43,12 @@ Each time the plugin is invoked it will look for a `swiftgen.yml` configuration 
 
 It will invoke SwiftGen for each found configuration file, so you could choose either option, or combine both. This can be useful if you need some target-specific configuration and some shared configuration, without repeating yourself.
 
+For an Xcode project, the plugin runs the project-root configuration and the nearest configuration above each of the target's source and resource files within the project. A shared configuration is run once per target. Each configuration writes its generated files to its own `${DERIVED_SOURCES_DIR}`.
+
+The Xcode plugin derives `PRODUCT_MODULE_NAME` from each target's own product name using Xcode's default module naming convention. Xcode's plugin API does not expose custom per-configuration build settings. If your project overrides the module name and uses it in a SwiftGen template, specify that name in the target's configuration.
+
+For combined configs, use distinct output filenames and give each generated Swift type a single owner. The Swift compiler requires unique source basenames within a module. For example, the root config can generate shared fonts and the target config can generate localized strings. The two examples below can run together. The root config generates files, fonts and assets. The target config generates storyboards and strings.
+
 Do note that the paths (to resources) in a configuration will need to change depending on where the configuration is located:
 
 1. Root configurations will need the full path to resources, such as `Sources/MyExample/Resources/Localizable.strings`. Or set the config's `input_dir` to `Sources/MyExample/Resources`. See an [example of a top-level configuration](./Examples/top-level-swiftgen.yml).
@@ -57,6 +63,8 @@ swift package --allow-writing-to-package-directory generate-code-for-resources
 ```
 
 The command will automatically search for `swiftgen.yml` configuration files in each of your targets' (or top-level) folder, and invoke SwiftGen for them.
+
+A manual command can select one source target with `--target` to supply its target and module name. Automatic discovery accepts multiple target selectors and forwards verbosity flags to each configuration. Command plugins provide `PROJECT_DIR`, `TARGET_NAME`, `PRODUCT_MODULE_NAME` and `DERIVED_SOURCES_DIR` to SwiftGen.
 
 If you want to manually provide the configuration file and other settings, pass them along as extra arguments:
 
