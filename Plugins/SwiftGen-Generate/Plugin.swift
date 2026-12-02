@@ -14,8 +14,9 @@ struct SwiftGenPlugin: CommandPlugin {
     var options = ArgumentExtractor(arguments)
     let selectedTargets = options.extractOption(named: "target")
     let toolArguments = options.remainingArguments
-    if !toolArguments.isEmpty {
-      try swiftgen.run(arguments: toolArguments, environment: env(context: context))
+    if let first = toolArguments.first {
+      let arguments = first == "--config" || first == "-c" ? ["config", "run"] + toolArguments : toolArguments
+      try swiftgen.run(arguments: arguments, environment: env(context: context))
       return
     }
 

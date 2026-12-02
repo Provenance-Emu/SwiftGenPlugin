@@ -47,7 +47,7 @@ For an Xcode project, the plugin runs the project-root configuration and the nea
 
 The Xcode plugin supplies `PRODUCT_MODULE_NAME` from the environment when available. Otherwise it uses Xcode's default module identifier derived from the product name. Xcode's plugin API does not expose custom per-configuration build settings. If your project overrides the module name and uses it in a SwiftGen template, specify that name in the target's configuration.
 
-For combined configs, give each generated Swift type a single owner. For example, the root config can generate shared fonts and the target config can generate localized strings. The two examples below illustrate alternative locations for the same resources.
+For combined configs, give each generated Swift type a single owner. For example, the root config can generate shared fonts and the target config can generate localized strings. The two examples below can run together. The root config generates files, fonts and assets. The target config generates storyboards and strings.
 
 Do note that the paths (to resources) in a configuration will need to change depending on where the configuration is located:
 
