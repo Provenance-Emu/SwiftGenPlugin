@@ -77,10 +77,13 @@ private extension XcodeTarget {
     }
     // Xcode's default is $(PRODUCT_NAME:c99extidentifier). Its plugin API exposes the product name.
     let productName = product?.name ?? displayName
-    return productName.unicodeScalars.enumerated().map { index, scalar in
-      let allowed = index == 0 ? CharacterSet.letters : CharacterSet.alphanumerics
-      return allowed.contains(scalar) ? String(scalar) : "_"
-    }.joined()
+    return productName.unicodeScalars
+      .enumerated()
+      .map { index, scalar in
+        let allowed = index == 0 ? CharacterSet.letters : CharacterSet.alphanumerics
+        return allowed.contains(scalar) ? String(scalar) : "_"
+      }
+      .joined()
   }
 }
 
@@ -116,8 +119,8 @@ private extension SwiftGenPlugin {
   func validate(configurations: [URL], target: XcodeTarget) -> Bool {
     guard !configurations.isEmpty else {
       Diagnostics.error("""
-        No SwiftGen configurations found for target \(target.displayName). If you would like to generate sources for this \
-        target include a `swiftgen.yml` in a source directory or its parent, or at the Xcode project's root.
+        No SwiftGen configurations found for target \(target.displayName). Include a `swiftgen.yml` at the Xcode \
+        project root or in a directory containing the target's sources.
         """)
       return false
     }
