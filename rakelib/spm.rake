@@ -12,10 +12,21 @@ namespace :spm do
     Utils.print_header 'Running `generate-code-for-resources` test'
     
     Dir.mktmpdir('.swiftgen-command-', Dir.pwd) do |dir|
-      config = File.join(dir, 'swiftgen.yml')
-      Utils.run("swift package --allow-writing-to-package-directory generate-code-for-resources " \
-                "config init --no-open --config #{Shellwords.escape(config)}", task, xcrun: true)
+      plugin = 'swift package --allow-writing-to-package-directory generate-code-for-resources'
+      config = File.join(dir, 'Custom Config.yml')
+      Utils.run("#{plugin} config init --no-open --config #{Shellwords.escape(config)}", task, xcrun: true)
       raise 'Test failed, generated configuration is empty or missing' unless File.size?(config)
+
+      File.write(File.join(dir, 'Localizable.strings'), '"greeting" = "Hello";')
+      File.write(config, <<~YAML)
+        strings:
+          inputs: Localizable.strings
+          outputs:
+            templateName: structured-swift5
+            output: Generated.swift
+      YAML
+      Utils.run("#{plugin} --target SwiftGenPlugin --config #{Shellwords.escape(config)}", task, xcrun: true)
+      raise 'Test failed, explicit config did not generate Swift' unless File.size?(File.join(dir, 'Generated.swift'))
     end
   end
 end

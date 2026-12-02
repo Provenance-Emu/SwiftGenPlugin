@@ -42,8 +42,8 @@ extension SwiftGenPlugin: XcodeBuildToolPlugin {
     let project = context.xcodeProject.directoryURL.standardizedFileURL
     let shared = project.appending(path: "swiftgen.yml")
     var local = Set<URL>()
-    for source in target.inputFiles where source.type == .source {
-      var directory = source.url.standardizedFileURL.deletingLastPathComponent()
+    for input in target.inputFiles where input.type == .source || input.type == .resource {
+      var directory = input.url.standardizedFileURL.deletingLastPathComponent()
       while directory.path.hasPrefix(project.path + "/") {
         let config = directory.appending(path: "swiftgen.yml")
         if fileManager.fileExists(atPath: config.path) {
@@ -54,7 +54,7 @@ extension SwiftGenPlugin: XcodeBuildToolPlugin {
       }
     }
     let configurations = (fileManager.fileExists(atPath: shared.path) ? [shared] : [])
-      + local.sorted { $0.path < $1.path }
+      + local.filter { $0.path != shared.path }.sorted { $0.path < $1.path }
 
     // Validate paths list
     guard validate(configurations: configurations, target: target) else {
