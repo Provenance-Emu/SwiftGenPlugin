@@ -13,7 +13,10 @@ struct SwiftGenPlugin: BuildToolPlugin {
     let fileManager = FileManager.default
 
     // Possible paths where there may be a config file (root of package, target dir.)
-    let configurations: [URL] = [context.package.directoryURL, target.directoryURL]
+    let root = context.package.directoryURL.standardizedFileURL
+    let source = target.directoryURL.standardizedFileURL
+    let directories = root.path == source.path ? [root] : [root, source]
+    let configurations = directories
       .map { $0.appending(path: "swiftgen.yml") }
       .filter { fileManager.fileExists(atPath: $0.path) }
 

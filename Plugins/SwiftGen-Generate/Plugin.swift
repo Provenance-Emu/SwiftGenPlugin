@@ -38,14 +38,17 @@ struct SwiftGenPlugin: CommandPlugin {
 
     let fileManager = FileManager.default
 
-    let configuration = context.package.directoryURL.appending(path: "swiftgen.yml")
+    let root = context.package.directoryURL.standardizedFileURL
+    let configuration = root.appending(path: "swiftgen.yml")
     if fileManager.fileExists(atPath: configuration.path) {
       try swiftgen.run(configuration, environment: env(context: context))
     }
 
     // check each target
     for target in sourceTargets where selectedTargets.isEmpty || selectedTargets.contains(target.name) {
-      let configuration = target.directoryURL.appending(path: "swiftgen.yml")
+      let directory = target.directoryURL.standardizedFileURL
+      guard directory.path != root.path else { continue }
+      let configuration = directory.appending(path: "swiftgen.yml")
       if fileManager.fileExists(atPath: configuration.path) {
         try swiftgen.run(configuration, environment: env(context: context, target: target))
       }
