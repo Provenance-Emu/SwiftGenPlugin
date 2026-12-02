@@ -5,6 +5,9 @@ on:
     branches: stable
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   macos:
     name: Test SPM macOS
