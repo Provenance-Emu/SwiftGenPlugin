@@ -11,6 +11,14 @@ import PackagePlugin
 struct SwiftGenPlugin: CommandPlugin {
   func performCommand(context: PluginContext, arguments: [String]) async throws {
     let swiftgen = try context.tool(named: "swiftgen")
+    var options = ArgumentExtractor(arguments)
+    let selectedTargets = options.extractOption(named: "target")
+    let toolArguments = options.remainingArguments
+    if !toolArguments.isEmpty {
+      try swiftgen.run(arguments: toolArguments, environment: env(context: context))
+      return
+    }
+
     let fileManager = FileManager.default
 
     let configuration = context.package.directoryURL.appending(path: "swiftgen.yml")
@@ -19,10 +27,9 @@ struct SwiftGenPlugin: CommandPlugin {
     }
 
     // check each target
-    let targetsFromArgs = parseTargets(arguments)
     let targets = context.package.targets
       .compactMap { $0 as? SourceModuleTarget }
-      .filter { targetsFromArgs.isEmpty || targetsFromArgs.contains($0.name) }
+      .filter { selectedTargets.isEmpty || selectedTargets.contains($0.name) }
     for target in targets {
       let configuration = target.directoryURL.appending(path: "swiftgen.yml")
       if fileManager.fileExists(atPath: configuration.path) {
@@ -41,17 +48,6 @@ private extension SwiftGenPlugin {
       "PRODUCT_MODULE_NAME": target?.moduleName ?? "",
       "DERIVED_SOURCES_DIR": context.pluginWorkDirectoryURL.path
     ]
-  }
-
-  func parseTargets(_ arguments: [String]) -> [String] {
-    var result = [String]()
-    for (i, arg) in arguments.enumerated() where arg == "--target" {
-      let valueIdx = i + 1
-      if valueIdx < arguments.count {
-        result.append(arguments[valueIdx])
-      }
-    }
-    return result
   }
 }
 

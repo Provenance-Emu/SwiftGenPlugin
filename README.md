@@ -43,6 +43,10 @@ Each time the plugin is invoked it will look for a `swiftgen.yml` configuration 
 
 It will invoke SwiftGen for each found configuration file, so you could choose either option, or combine both. This can be useful if you need some target-specific configuration and some shared configuration, without repeating yourself.
 
+For an Xcode project, the plugin runs the project-root configuration and the nearest configuration above each of the target's source files within the project. A shared configuration is run once per target. Each configuration writes its generated files to its own `${DERIVED_SOURCES_DIR}`.
+
+The Xcode plugin supplies `PRODUCT_MODULE_NAME` from the environment when available. Otherwise it uses Xcode's default module identifier derived from the product name. Xcode's plugin API does not expose custom per-configuration build settings. If your project overrides the module name and uses it in a SwiftGen template, specify that name in the target's configuration.
+
 Do note that the paths (to resources) in a configuration will need to change depending on where the configuration is located:
 
 1. Root configurations will need the full path to resources, such as `Sources/MyExample/Resources/Localizable.strings`. Or set the config's `input_dir` to `Sources/MyExample/Resources`. See an [example of a top-level configuration](./Examples/top-level-swiftgen.yml).

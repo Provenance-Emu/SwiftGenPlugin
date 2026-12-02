@@ -25,8 +25,9 @@ struct SwiftGenPlugin: BuildToolPlugin {
     // Clear the SwiftGen plugin's directory (in case of dangling files)
     fileManager.forceClean(directory: context.pluginWorkDirectoryURL)
 
-    return try configurations.map { configuration in
-      try .swiftgen(using: configuration, context: context, target: target)
+    return try configurations.enumerated().map { index, configuration in
+      let output = try outputDirectory(in: context.pluginWorkDirectoryURL, index: index, count: configurations.count)
+      return try .swiftgen(using: configuration, context: context, target: target, output: output)
     }
   }
 }
@@ -38,10 +39,22 @@ extension SwiftGenPlugin: XcodeBuildToolPlugin {
   func createBuildCommands(context: XcodePluginContext, target: XcodeTarget) throws -> [Command] {
     let fileManager = FileManager.default
 
-    // Possible paths where there may be a config file (root of package, target dir.)
-    let configurations: [URL] = [context.xcodeProject.directoryURL]
-      .map { $0.appending(path: "swiftgen.yml") }
-      .filter { fileManager.fileExists(atPath: $0.path) }
+    let project = context.xcodeProject.directoryURL.standardizedFileURL
+    let shared = project.appending(path: "swiftgen.yml")
+    var local = Set<URL>()
+    for source in target.inputFiles where source.type == .source {
+      var directory = source.url.standardizedFileURL.deletingLastPathComponent()
+      while directory.path.hasPrefix(project.path + "/") {
+        let config = directory.appending(path: "swiftgen.yml")
+        if fileManager.fileExists(atPath: config.path) {
+          local.insert(config)
+          break
+        }
+        directory.deleteLastPathComponent()
+      }
+    }
+    let configurations = (fileManager.fileExists(atPath: shared.path) ? [shared] : [])
+      + local.sorted { $0.path < $1.path }
 
     // Validate paths list
     guard validate(configurations: configurations, target: target) else {
@@ -51,16 +64,40 @@ extension SwiftGenPlugin: XcodeBuildToolPlugin {
     // Clear the SwiftGen plugin's directory (in case of dangling files)
     fileManager.forceClean(directory: context.pluginWorkDirectoryURL)
 
-    return try configurations.map { configuration in
-      try .swiftgen(using: configuration, context: context, target: target)
+    return try configurations.enumerated().map { index, configuration in
+      let output = try outputDirectory(in: context.pluginWorkDirectoryURL, index: index, count: configurations.count)
+      return try .swiftgen(using: configuration, context: context, target: target, output: output)
     }
   }
 }
+private extension XcodeTarget {
+  var productModuleName: String {
+    if let module = ProcessInfo.processInfo.environment["PRODUCT_MODULE_NAME"], !module.isEmpty {
+      return module
+    }
+    // Xcode's default is $(PRODUCT_NAME:c99extidentifier). Its plugin API exposes the product name.
+    let productName = product?.name ?? displayName
+    return productName.unicodeScalars.enumerated().map { index, scalar in
+      let allowed = index == 0 ? CharacterSet.letters : CharacterSet.alphanumerics
+      return allowed.contains(scalar) ? String(scalar) : "_"
+    }.joined()
+  }
+}
+
 #endif
 
 // MARK: - Helpers
 
 private extension SwiftGenPlugin {
+  // Xcode registers every generated file for every prebuild output directory.
+  // Separate directories prevent two configurations from registering the same files twice.
+  func outputDirectory(in root: URL, index: Int, count: Int) throws -> URL {
+    guard count > 1 else { return root }
+    let directory = root.appending(path: "config-\(index)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory
+  }
+
   /// Validate the given list of configurations
   func validate(configurations: [URL], target: Target) -> Bool {
     guard !configurations.isEmpty else {
@@ -80,8 +117,7 @@ private extension SwiftGenPlugin {
     guard !configurations.isEmpty else {
       Diagnostics.error("""
         No SwiftGen configurations found for target \(target.displayName). If you would like to generate sources for this \
-        target include a `swiftgen.yml` in the target's source directory, or include a shared `swiftgen.yml` at the \
-        package's root.
+        target include a `swiftgen.yml` in a source directory or its parent, or at the Xcode project's root.
         """)
       return false
     }
@@ -92,7 +128,9 @@ private extension SwiftGenPlugin {
 }
 
 private extension Command {
-  static func swiftgen(using configuration: URL, context: PluginContext, target: Target) throws -> Command {
+  static func swiftgen(
+    using configuration: URL, context: PluginContext, target: Target, output: URL
+  ) throws -> Command {
     .prebuildCommand(
       displayName: "SwiftGen BuildTool Plugin",
       executable: try context.tool(named: "swiftgen").url,
@@ -106,14 +144,16 @@ private extension Command {
         "PROJECT_DIR": context.package.directoryURL.path,
         "TARGET_NAME": target.name,
         "PRODUCT_MODULE_NAME": target.moduleName,
-        "DERIVED_SOURCES_DIR": context.pluginWorkDirectoryURL.path
+        "DERIVED_SOURCES_DIR": output.path
       ],
-      outputFilesDirectory: context.pluginWorkDirectoryURL
+      outputFilesDirectory: output
     )
   }
 
 #if canImport(XcodeProjectPlugin)
-  static func swiftgen(using configuration: URL, context: XcodePluginContext, target: XcodeTarget) throws -> Command {
+  static func swiftgen(
+    using configuration: URL, context: XcodePluginContext, target: XcodeTarget, output: URL
+  ) throws -> Command {
     .prebuildCommand(
       displayName: "SwiftGen BuildTool Plugin",
       executable: try context.tool(named: "swiftgen").url,
@@ -126,9 +166,10 @@ private extension Command {
       environment: [
         "PROJECT_DIR": context.xcodeProject.directoryURL.path,
         "TARGET_NAME": target.displayName,
-        "DERIVED_SOURCES_DIR": context.pluginWorkDirectoryURL.path
+        "PRODUCT_MODULE_NAME": target.productModuleName,
+        "DERIVED_SOURCES_DIR": output.path
       ],
-      outputFilesDirectory: context.pluginWorkDirectoryURL
+      outputFilesDirectory: output
     )
   }
 #endif
