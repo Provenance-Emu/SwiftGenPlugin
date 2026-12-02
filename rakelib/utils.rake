@@ -75,7 +75,7 @@ class Utils
   end
 
   def self.octokit_client
-    token   = ENV['DANGER_GITHUB_API_TOKEN']
+    token   = ENV['GH_TOKEN'] || ENV['DANGER_GITHUB_API_TOKEN']
     token ||= File.exist?('.apitoken') && File.read('.apitoken')
     token ||= File.exist?('../.apitoken') && File.read('../.apitoken')
     Utils.print_error('No .apitoken file found') unless token
@@ -83,15 +83,41 @@ class Utils
     Octokit::Client.new(access_token: token)
   end
 
-  def self.top_changelog_version(changelog_file = 'CHANGELOG.md')
-    header, _, _ = Open3.capture3('grep', '-m', '1', '^## ', changelog_file)
-    header.gsub('## ', '').strip
+  def self.release_tag
+    tags, status = Open3.capture2('git', 'tag', '--points-at', 'HEAD')
+    raise 'Cannot list tags for the current commit' unless status.success?
+
+    versions = tags.lines.map(&:strip).grep(/\Av?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\z/)
+    if ENV['GITHUB_ACTIONS'] == 'true'
+      ref = ENV.fetch('GITHUB_REF_NAME')
+      raise 'Select a version tag pointing at HEAD' unless ENV['GITHUB_REF_TYPE'] == 'tag' && versions.include?(ref)
+      return ref
+    end
+    raise 'Check out a commit with exactly one version tag' unless versions.one?
+    versions.first
   end
 
-  def self.top_changelog_entry(changelog_file = 'CHANGELOG.md')
-    tag = top_changelog_version
-    stdout, _, _ = Open3.capture3('sed', '-n', "/^## #{tag}$/,/^## /p", changelog_file)
-    stdout.gsub(/^## .*$/, '').strip
+  def self.release_repository
+    remote, status = Open3.capture2('git', 'remote', 'get-url', 'origin')
+    match = %r{\A(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+/[\w.-]+)\z}.match(
+      remote.strip.delete_suffix('.git')
+    )
+    raise 'origin must identify a GitHub repository' unless status.success? && match
+    repo = match[1]
+    if ENV['GITHUB_ACTIONS'] == 'true' && !repo.casecmp?(ENV.fetch('GITHUB_REPOSITORY'))
+      raise 'Checked-out origin differs from the workflow repository'
+    end
+    repo
+  end
+
+  def self.release_notes(tag, changelog_file = 'CHANGELOG.md')
+    lines = File.readlines(changelog_file)
+    version = tag.delete_prefix('v')
+    headings = ["## #{version}", "## v#{version}"]
+    start = lines.index { |line| headings.include?(line.strip) }
+    return unless start
+
+    lines.drop(start + 1).take_while { |line| !line.start_with?('## ') }.join.strip
   end
 
   ## [ Print info/errors ] ####################################################

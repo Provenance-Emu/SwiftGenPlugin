@@ -47,14 +47,16 @@ namespace :release do
   task :github do
     require 'octokit'
 
+    tag = Utils.release_tag
+    repo = Utils.release_repository
+    notes = Utils.release_notes(tag)
+    options = notes.to_s.empty? ? { generate_release_notes: true } : { body: notes }
+
     client = Utils.octokit_client
-    tag = Utils.top_changelog_version
-    body = Utils.top_changelog_entry
+    head, status = Open3.capture2('git', 'rev-parse', 'HEAD')
+    raise 'Release tag on GitHub differs from HEAD' unless status.success? && client.commit(repo, "refs/tags/#{tag}").sha == head.strip
 
-    raise 'Must be a valid version' if tag == 'Stable Branch'
-
-    repo_name = File.basename(`git remote get-url origin`.chomp, '.git').freeze
-    puts "Pushing release notes for tag #{tag}"
-    client.create_release("SwiftGen/#{repo_name}", tag, name: tag, body: body)
+    puts "Publishing release notes for #{repo} at #{tag}"
+    client.create_release(repo, tag, options.merge(name: tag))
   end
 end

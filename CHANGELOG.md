@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+* Publish GitHub releases for the checked-out version tag in the repository that owns it.  
+  [#9](https://github.com/Provenance-Emu/SwiftGenPlugin/pull/9)
+  [@JoeMatt](https://github.com/JoeMatt)
+
 * Restored manual SwiftGen commands and Xcode generation from shared and target-local configurations.  
   [#7](https://github.com/Provenance-Emu/SwiftGenPlugin/pull/7)
   [@JoeMatt](https://github.com/JoeMatt)
