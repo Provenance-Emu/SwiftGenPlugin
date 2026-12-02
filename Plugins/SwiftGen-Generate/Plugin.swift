@@ -13,10 +13,23 @@ struct SwiftGenPlugin: CommandPlugin {
     let swiftgen = try context.tool(named: "swiftgen")
     var options = ArgumentExtractor(arguments)
     let selectedTargets = options.extractOption(named: "target")
+    let sourceTargets = context.package.targets.compactMap { $0 as? SourceModuleTarget }
     let toolArguments = options.remainingArguments
     if let first = toolArguments.first {
       let arguments = first == "--config" || first == "-c" ? ["config", "run"] + toolArguments : toolArguments
-      try swiftgen.run(arguments: arguments, environment: env(context: context))
+      if let name = selectedTargets.first {
+        guard Set(selectedTargets).count == 1 else {
+          Diagnostics.error("Manual SwiftGen commands accept a single --target.")
+          return
+        }
+        guard let target = sourceTargets.first(where: { $0.name == name }) else {
+          Diagnostics.error("Unknown SwiftGen source target: \(name)")
+          return
+        }
+        try swiftgen.run(arguments: arguments, environment: env(context: context, target: target))
+      } else {
+        try swiftgen.run(arguments: arguments, environment: env(context: context))
+      }
       return
     }
 
@@ -28,10 +41,7 @@ struct SwiftGenPlugin: CommandPlugin {
     }
 
     // check each target
-    let targets = context.package.targets
-      .compactMap { $0 as? SourceModuleTarget }
-      .filter { selectedTargets.isEmpty || selectedTargets.contains($0.name) }
-    for target in targets {
+    for target in sourceTargets where selectedTargets.isEmpty || selectedTargets.contains(target.name) {
       let configuration = target.directoryURL.appending(path: "swiftgen.yml")
       if fileManager.fileExists(atPath: configuration.path) {
         try swiftgen.run(configuration, environment: env(context: context, target: target))
