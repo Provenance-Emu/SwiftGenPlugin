@@ -16,6 +16,10 @@
   [#6](https://github.com/Provenance-Emu/SwiftGenPlugin/pull/6)
   [@dependabot](https://github.com/dependabot)
 
+* Updated Addressable, Faraday and Git in the Ruby tooling lockfile.  
+  [#6](https://github.com/Provenance-Emu/SwiftGenPlugin/pull/6)
+  [@JoeMatt](https://github.com/JoeMatt)
+
 ## 6.6.2
 
 ### Changes in core dependencies of SwiftGenPlugin
