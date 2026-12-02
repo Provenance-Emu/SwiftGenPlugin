@@ -72,9 +72,6 @@ extension SwiftGenPlugin: XcodeBuildToolPlugin {
 }
 private extension XcodeTarget {
   var productModuleName: String {
-    if let module = ProcessInfo.processInfo.environment["PRODUCT_MODULE_NAME"], !module.isEmpty {
-      return module
-    }
     // Xcode's default is $(PRODUCT_NAME:c99extidentifier). Its plugin API exposes the product name.
     let productName = product?.name ?? displayName
     return productName.unicodeScalars

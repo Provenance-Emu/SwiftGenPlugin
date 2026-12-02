@@ -45,7 +45,7 @@ It will invoke SwiftGen for each found configuration file, so you could choose e
 
 For an Xcode project, the plugin runs the project-root configuration and the nearest configuration above each of the target's source and resource files within the project. A shared configuration is run once per target. Each configuration writes its generated files to its own `${DERIVED_SOURCES_DIR}`.
 
-The Xcode plugin supplies `PRODUCT_MODULE_NAME` from the environment when available. Otherwise it uses Xcode's default module identifier derived from the product name. Xcode's plugin API does not expose custom per-configuration build settings. If your project overrides the module name and uses it in a SwiftGen template, specify that name in the target's configuration.
+The Xcode plugin derives `PRODUCT_MODULE_NAME` from each target's own product name using Xcode's default module naming convention. Xcode's plugin API does not expose custom per-configuration build settings. If your project overrides the module name and uses it in a SwiftGen template, specify that name in the target's configuration.
 
 For combined configs, give each generated Swift type a single owner. For example, the root config can generate shared fonts and the target config can generate localized strings. The two examples below can run together. The root config generates files, fonts and assets. The target config generates storyboards and strings.
 
