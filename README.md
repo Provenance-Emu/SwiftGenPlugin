@@ -64,7 +64,7 @@ swift package --allow-writing-to-package-directory generate-code-for-resources
 
 The command will automatically search for `swiftgen.yml` configuration files in each of your targets' (or top-level) folder, and invoke SwiftGen for them.
 
-A manual command can select one source target with `--target` to supply its target and module name. Automatic discovery accepts multiple target selectors.
+A manual command can select one source target with `--target` to supply its target and module name. Automatic discovery accepts multiple target selectors and forwards verbosity flags to each configuration. Command plugins provide `PROJECT_DIR`, `TARGET_NAME`, `PRODUCT_MODULE_NAME` and `DERIVED_SOURCES_DIR` to SwiftGen.
 
 If you want to manually provide the configuration file and other settings, pass them along as extra arguments:
 

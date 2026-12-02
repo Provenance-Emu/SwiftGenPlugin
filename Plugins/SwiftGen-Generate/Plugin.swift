@@ -15,10 +15,9 @@ struct SwiftGenPlugin: CommandPlugin {
     let selectedTargets = options.extractOption(named: "target")
     let sourceTargets = context.package.targets.compactMap { $0 as? SourceModuleTarget }
     let toolArguments = options.remainingArguments
-    if !toolArguments.isEmpty {
-      let verbosity = ["--quiet", "-q", "--normal", "--verbose", "-v"]
-      let first = toolArguments.first { !verbosity.contains($0) }
-      let configShortcut = first == "--config" || first == "-c" || first?.hasPrefix("--config=") == true
+    let verbosity = ["--quiet", "-q", "--normal", "--verbose", "-v"]
+    if let first = toolArguments.first(where: { !verbosity.contains($0) }) {
+      let configShortcut = first == "--config" || first == "-c" || first.hasPrefix("--config=")
       let arguments = configShortcut ? ["config", "run"] + toolArguments : toolArguments
       if let name = selectedTargets.first {
         guard Set(selectedTargets).count == 1 else {
@@ -41,7 +40,7 @@ struct SwiftGenPlugin: CommandPlugin {
     let root = context.package.directoryURL.standardizedFileURL
     let configuration = root.appending(path: "swiftgen.yml")
     if fileManager.fileExists(atPath: configuration.path) {
-      try swiftgen.run(configuration, environment: env(context: context))
+      try swiftgen.run(configuration, verbosity: toolArguments, environment: env(context: context))
     }
 
     // check each target
@@ -50,7 +49,7 @@ struct SwiftGenPlugin: CommandPlugin {
       guard directory.path != root.path else { continue }
       let configuration = directory.appending(path: "swiftgen.yml")
       if fileManager.fileExists(atPath: configuration.path) {
-        try swiftgen.run(configuration, environment: env(context: context, target: target))
+        try swiftgen.run(configuration, verbosity: toolArguments, environment: env(context: context, target: target))
       }
     }
   }
@@ -70,14 +69,14 @@ private extension SwiftGenPlugin {
 
 private extension PluginContext.Tool {
   /// Invoke the tool with the given configuration
-  func run(_ configuration: URL, environment: [String: String]) throws {
+  func run(_ configuration: URL, verbosity: [String], environment: [String: String]) throws {
     try run(
       arguments: [
         "config",
         "run",
         "--config",
         configuration.path
-      ],
+      ] + verbosity,
       environment: environment
     )
   }
