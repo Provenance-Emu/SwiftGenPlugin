@@ -18,6 +18,8 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+      - name: Verify release metadata
+        run: bundle exec ruby test/release.rb
       -
         name: Run Danger
         run: bundle exec danger --verbose --dangerfile=rakelib/Dangerfile
