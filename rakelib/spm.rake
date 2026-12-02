@@ -40,9 +40,12 @@ namespace :spm do
             templateName: structured-swift5
             output: ${TARGET_NAME}-${PRODUCT_MODULE_NAME}.swift
       YAML
-      Utils.run("#{plugin} --target Smoke-Feature --config #{Shellwords.escape(config)}", task, xcrun: true)
       output = File.join(dir, 'Smoke-Feature-Smoke_Feature.swift')
-      raise 'Test failed, selected target or module was missing from the output' unless File.size?(output)
+      ['', '--verbose'].each do |verbosity|
+        Utils.run("#{plugin} --target Smoke-Feature #{verbosity} --config #{Shellwords.escape(config)}", task, xcrun: true)
+        raise 'Test failed, selected target or module was missing from the output' unless File.size?(output)
+        File.delete(output)
+      end
 
       # Compile both configurations in a single target to catch duplicate output registration.
       { 'SharedStrings' => dir, 'TargetStrings' => File.join(dir, 'Sources') }.each do |name, folder|

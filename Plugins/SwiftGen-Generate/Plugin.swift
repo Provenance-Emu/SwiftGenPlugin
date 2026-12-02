@@ -15,8 +15,11 @@ struct SwiftGenPlugin: CommandPlugin {
     let selectedTargets = options.extractOption(named: "target")
     let sourceTargets = context.package.targets.compactMap { $0 as? SourceModuleTarget }
     let toolArguments = options.remainingArguments
-    if let first = toolArguments.first {
-      let arguments = first == "--config" || first == "-c" ? ["config", "run"] + toolArguments : toolArguments
+    if !toolArguments.isEmpty {
+      let verbosity = ["--quiet", "-q", "--normal", "--verbose", "-v"]
+      let first = toolArguments.first { !verbosity.contains($0) }
+      let configShortcut = first == "--config" || first == "-c" || first?.hasPrefix("--config=") == true
+      let arguments = configShortcut ? ["config", "run"] + toolArguments : toolArguments
       if let name = selectedTargets.first {
         guard Set(selectedTargets).count == 1 else {
           Diagnostics.error("Manual SwiftGen commands accept a single --target.")

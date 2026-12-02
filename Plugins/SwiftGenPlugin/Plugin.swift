@@ -42,9 +42,11 @@ extension SwiftGenPlugin: XcodeBuildToolPlugin {
     let project = context.xcodeProject.directoryURL.standardizedFileURL
     let shared = project.appending(path: "swiftgen.yml")
     var local = Set<URL>()
+    var searched = Set<String>()
     for input in target.inputFiles where input.type == .source || input.type == .resource {
       var directory = input.url.standardizedFileURL.deletingLastPathComponent()
-      while directory.path.hasPrefix(project.path + "/") {
+      // A visited directory has already contributed its nearest configuration.
+      while directory.path.hasPrefix(project.path + "/"), searched.insert(directory.path).inserted {
         let config = directory.appending(path: "swiftgen.yml")
         if fileManager.fileExists(atPath: config.path) {
           local.insert(config)
