@@ -11,22 +11,45 @@ import PackagePlugin
 struct SwiftGenPlugin: CommandPlugin {
   func performCommand(context: PluginContext, arguments: [String]) async throws {
     let swiftgen = try context.tool(named: "swiftgen")
+    var options = ArgumentExtractor(arguments)
+    let selectedTargets = options.extractOption(named: "target")
+    let sourceTargets = context.package.targets.compactMap { $0 as? SourceModuleTarget }
+    let toolArguments = options.remainingArguments
+    let verbosity = ["--quiet", "-q", "--normal", "--verbose", "-v"]
+    if let first = toolArguments.first(where: { !verbosity.contains($0) }) {
+      let configShortcut = first == "--config" || first == "-c" || first.hasPrefix("--config=")
+      let arguments = configShortcut ? ["config", "run"] + toolArguments : toolArguments
+      if let name = selectedTargets.first {
+        guard Set(selectedTargets).count == 1 else {
+          Diagnostics.error("Manual SwiftGen commands accept a single --target.")
+          return
+        }
+        guard let target = sourceTargets.first(where: { $0.name == name }) else {
+          Diagnostics.error("Unknown SwiftGen source target: \(name)")
+          return
+        }
+        try swiftgen.run(arguments: arguments, environment: env(context: context, target: target))
+      } else {
+        try swiftgen.run(arguments: arguments, environment: env(context: context))
+      }
+      return
+    }
+
     let fileManager = FileManager.default
 
-    let configuration = context.package.directoryURL.appending(path: "swiftgen.yml")
+    let root = context.package.directoryURL.standardizedFileURL
+    let configuration = root.appending(path: "swiftgen.yml")
     if fileManager.fileExists(atPath: configuration.path) {
-      try swiftgen.run(configuration, environment: env(context: context))
+      try swiftgen.run(configuration, verbosity: toolArguments, environment: env(context: context))
     }
 
     // check each target
-    let targetsFromArgs = parseTargets(arguments)
-    let targets = context.package.targets
-      .compactMap { $0 as? SourceModuleTarget }
-      .filter { targetsFromArgs.isEmpty || targetsFromArgs.contains($0.name) }
-    for target in targets {
-      let configuration = target.directoryURL.appending(path: "swiftgen.yml")
+    for target in sourceTargets where selectedTargets.isEmpty || selectedTargets.contains(target.name) {
+      let directory = target.directoryURL.standardizedFileURL
+      guard directory.path != root.path else { continue }
+      let configuration = directory.appending(path: "swiftgen.yml")
       if fileManager.fileExists(atPath: configuration.path) {
-        try swiftgen.run(configuration, environment: env(context: context, target: target))
+        try swiftgen.run(configuration, verbosity: toolArguments, environment: env(context: context, target: target))
       }
     }
   }
@@ -42,29 +65,18 @@ private extension SwiftGenPlugin {
       "DERIVED_SOURCES_DIR": context.pluginWorkDirectoryURL.path
     ]
   }
-
-  func parseTargets(_ arguments: [String]) -> [String] {
-    var result = [String]()
-    for (i, arg) in arguments.enumerated() where arg == "--target" {
-      let valueIdx = i + 1
-      if valueIdx < arguments.count {
-        result.append(arguments[valueIdx])
-      }
-    }
-    return result
-  }
 }
 
 private extension PluginContext.Tool {
   /// Invoke the tool with the given configuration
-  func run(_ configuration: URL, environment: [String: String]) throws {
+  func run(_ configuration: URL, verbosity: [String], environment: [String: String]) throws {
     try run(
       arguments: [
         "config",
         "run",
         "--config",
         configuration.path
-      ],
+      ] + verbosity,
       environment: environment
     )
   }

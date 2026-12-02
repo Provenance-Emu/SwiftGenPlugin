@@ -5,14 +5,29 @@ on:
     branches: stable
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   macos:
     name: Test SPM macOS
-    runs-on: macos-12
+    runs-on: xcode-27
     steps:
+      - name: Select Xcode 27
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DEVELOPER_DIR="$(xcode-select -p)"
+          if [[ -d /Applications/Xcode_27.2.app/Contents/Developer ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          fi
+          version=$(xcodebuild -version)
+          echo "$version"
+          grep -Eq '^Xcode 27([.]|$)' <<< "$version"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
       - 
         name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
       - 
         name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -20,10 +35,10 @@ jobs:
           bundler-cache: true
       - 
         name: Cache SPM
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: .build
-          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package') }}
+          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.swift', '**/Package.resolved') }}
           restore-keys: |
             ${{ runner.os }}-spm-
       -

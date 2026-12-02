@@ -12,7 +12,7 @@ end
 
 ## [ Constants ] ##############################################################
 
-MIN_XCODE_VERSION = 13.0
+MIN_XCODE_VERSION = ">= 16.3"
 BUILD_DIR = File.absolute_path('./.build')
 
 ## [ Build Tasks ] ############################################################
