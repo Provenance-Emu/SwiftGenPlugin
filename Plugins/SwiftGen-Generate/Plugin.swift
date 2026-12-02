@@ -45,8 +45,8 @@ private extension SwiftGenPlugin {
 
   func parseTargets(_ arguments: [String]) -> [String] {
     var result = [String]()
-    for (i, arg) in arguments.enumerated() where arg == "--target" {
-      let valueIdx = i + 1
+    for (index, arg) in arguments.enumerated() where arg == "--target" {
+      let valueIdx = index + 1
       if valueIdx < arguments.count {
         result.append(arguments[valueIdx])
       }

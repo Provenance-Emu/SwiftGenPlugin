@@ -79,9 +79,9 @@ private extension SwiftGenPlugin {
   func validate(configurations: [URL], target: XcodeTarget) -> Bool {
     guard !configurations.isEmpty else {
       Diagnostics.error("""
-        No SwiftGen configurations found for target \(target.displayName). If you would like to generate sources for this \
-        target include a `swiftgen.yml` in the target's source directory, or include a shared `swiftgen.yml` at the \
-        package's root.
+        No SwiftGen configurations found for target \(target.displayName). If you would like to generate \
+        sources for this target include a `swiftgen.yml` in the target's source directory, or include a \
+        shared `swiftgen.yml` at the package's root.
         """)
       return false
     }
